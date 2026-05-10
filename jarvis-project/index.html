@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS — Acoustic Topology</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Mono:wght@300;400&display=swap');
+:root{
+  --void:#050507;
+  --border:rgba(255,255,255,0.09);
+  --b2:rgba(255,255,255,0.18);
+  --t1:rgba(255,255,255,0.90);
+  --t2:rgba(255,255,255,0.44);
+  --t3:rgba(255,255,255,0.22);
+  --accent:#d97757;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--void);color:var(--t1);font-family:'DM Mono',monospace}
+.wrap{display:flex;height:100vh}
+
+/* ── SIDEBAR ── */
+.sb{
+  width:284px;flex-shrink:0;overflow-y:auto;overflow-x:hidden;
+  background:linear-gradient(160deg,rgba(255,255,255,0.062) 0%,rgba(255,255,255,0.022) 100%);
+  backdrop-filter:blur(60px) saturate(160%);-webkit-backdrop-filter:blur(60px) saturate(160%);
+  border-right:1px solid var(--border);
+  padding:20px 16px 30px;display:flex;flex-direction:column
+}
+.sb::-webkit-scrollbar{width:0}
+
+/* ── CANVAS AREA ── */
+.ca{flex:1;position:relative;overflow:hidden;background:var(--void)}
+canvas{position:absolute;inset:0;display:block}
+
+/* ── BRAND ── */
+.brand{padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--border)}
+.brand h1{font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:300;letter-spacing:.26em;text-transform:uppercase;color:rgba(255,255,255,0.9);margin-bottom:2px}
+.brand p{font-size:9px;color:var(--t3);letter-spacing:.22em;text-transform:uppercase}
+
+/* ── API KEY PANEL ── */
+.apk{background:rgba(255,200,80,0.06);border:1px solid rgba(255,200,80,0.22);border-radius:12px;padding:13px 12px;margin-bottom:18px}
+.apk-label{font-size:9px;color:rgba(255,200,80,0.8);letter-spacing:.18em;text-transform:uppercase;margin-bottom:7px;display:flex;align-items:center;gap:5px}
+.apk-label::before{content:'⚿';font-size:11px}
+.apk-row{display:flex;gap:6px}
+.apk-in{
+  flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,200,80,0.25);
+  color:var(--t1);font-family:'DM Mono',monospace;font-size:11px;
+  padding:7px 10px;border-radius:8px;outline:none;
+  transition:border-color .2s;letter-spacing:.04em
+}
+.apk-in:focus{border-color:rgba(255,200,80,0.55)}
+.apk-in::placeholder{color:var(--t3)}
+.apk-save{
+  background:rgba(255,200,80,0.12);border:1px solid rgba(255,200,80,0.3);
+  color:rgba(255,200,80,0.9);font-family:'DM Mono',monospace;font-size:10px;
+  padding:0 11px;border-radius:8px;cursor:pointer;transition:all .2s;letter-spacing:.06em;text-transform:uppercase
+}
+.apk-save:hover{background:rgba(255,200,80,0.22);color:rgba(255,220,100,1)}
+.apk-status{font-size:9px;color:rgba(255,200,80,0.5);margin-top:6px;text-align:center;letter-spacing:.05em;min-height:12px}
+.apk-status.ok{color:rgba(100,255,180,0.7)}
+.apk-status.err{color:rgba(255,100,80,0.8)}
+
+/* ── SECTION ── */
+.sec{margin-bottom:20px}
+.st{font-size:9px;font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:var(--t3);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.st::before{content:'·';color:var(--accent);font-size:15px;line-height:0}
+
+/* ── ORB PANEL ── */
+.op{background:rgba(255,255,255,0.033);border:1px solid var(--border);border-radius:13px;padding:14px 12px;margin-bottom:9px;text-align:center}
+.mo{width:48px;height:48px;border-radius:50%;margin:0 auto 9px;
+  background:radial-gradient(circle at 33% 28%,rgba(255,255,255,0.19),rgba(255,255,255,0.04) 50%,transparent);
+  border:1px solid rgba(255,255,255,0.11);
+  box-shadow:0 0 16px rgba(255,255,255,0.04);
+  transition:box-shadow .4s,border-color .4s;position:relative}
+.mo.ls{border-color:rgba(255,255,255,0.34);box-shadow:0 0 26px rgba(255,255,255,0.14),0 0 52px rgba(255,255,255,0.05)}
+.mo.tk::after{content:'';position:absolute;inset:3px;border-radius:50%;border:1.5px solid transparent;border-top-color:rgba(255,255,255,0.55);animation:spin 1s linear infinite}
+.mo.sp{box-shadow:0 0 32px rgba(255,255,255,0.18),0 0 64px rgba(255,255,255,0.07);animation:breathe .9s ease-in-out infinite}
+.sl{font-size:9px;color:var(--t3);letter-spacing:.18em;text-transform:uppercase;margin-bottom:3px}
+.sv{font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--t2)}
+
+/* WAKE HINT */
+.wh{font-size:9.5px;color:var(--t3);text-align:center;letter-spacing:.04em;line-height:1.9;padding:9px;background:rgba(255,255,255,0.02);border-radius:9px;border:1px solid rgba(255,255,255,0.05)}
+.ww{color:rgba(255,255,255,0.44)}
+
+/* WARN */
+.warn{display:none;font-size:9.5px;color:rgba(255,170,80,0.9);text-align:center;line-height:1.7;padding:8px 10px;background:rgba(255,140,40,0.07);border-radius:9px;border:1px solid rgba(255,140,40,0.2);margin-top:8px}
+
+/* LOG */
+.log{background:rgba(255,255,255,0.026);border:1px solid var(--border);border-radius:11px;padding:10px 12px;min-height:70px;max-height:155px;overflow-y:auto;font-size:11px;line-height:1.78;color:var(--t2)}
+.log::-webkit-scrollbar{width:0}
+.lu{color:rgba(255,255,255,0.68)}
+.la{color:rgba(255,255,255,0.36)}
+.ls2{color:var(--t3);font-style:italic}
+
+/* TEXT INPUT */
+.tr{display:flex;gap:6px;margin-top:8px}
+.ti{flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);color:var(--t1);font-family:'DM Mono',monospace;font-size:12px;padding:8px 10px;border-radius:8px;outline:none;transition:border-color .2s}
+.ti:focus{border-color:rgba(255,255,255,0.24)}
+.ti::placeholder{color:var(--t3)}
+.tsb{background:rgba(255,255,255,0.07);border:1px solid var(--b2);color:var(--t1);font-size:14px;padding:0 11px;border-radius:8px;cursor:pointer;transition:background .2s}
+.tsb:hover{background:rgba(255,255,255,0.14)}
+
+/* SEED */
+.sdin{width:100%;background:rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;font-family:'DM Mono',monospace;font-size:12px;border:1px solid var(--border);color:var(--t1);text-align:center;outline:none}
+.sdin:focus{border-color:rgba(255,255,255,0.22)}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+
+/* PARAMS */
+.cg{margin-bottom:12px}
+.cg label{display:block;font-size:10.5px;color:var(--t2);margin-bottom:5px}
+.sr{display:flex;align-items:center;gap:8px}
+.sr input[type=range]{flex:1;height:3px;background:rgba(255,255,255,0.10);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.sr input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;background:rgba(255,255,255,0.65);border-radius:50%;cursor:pointer}
+.vd{font-size:10px;color:var(--t3);min-width:40px;text-align:right}
+
+/* BTNS */
+.btn{width:100%;padding:8px;border-radius:9px;background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--t2);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transition:all .18s}
+.btn:hover{background:rgba(255,255,255,0.10);color:var(--t1);border-color:var(--b2)}
+.btn:active{transform:scale(.98)}
+.btn.hi{background:rgba(255,255,255,0.09);color:var(--t1);border-color:var(--b2)}
+.btn.red{border-color:rgba(255,90,90,0.22);color:rgba(255,130,130,0.7)}
+.btn.red:hover{background:rgba(255,80,80,0.08)}
+.brow{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px}
+
+/* HUD */
+.hbot{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5;pointer-events:none}
+.pill{background:rgba(255,255,255,0.05);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.09);border-radius:99px;padding:6px 16px;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--t3);white-space:nowrap}
+.pill.on{color:rgba(255,255,255,0.60);border-color:rgba(255,255,255,0.20)}
+.htop{position:absolute;top:16px;right:18px;z-index:5;pointer-events:none;text-align:right}
+.hl{font-family:'Cormorant Garamond',serif;font-size:13px;font-weight:300;color:var(--t3);letter-spacing:.07em}
+
+/* KEYFRAMES */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ── SIDEBAR ── -->
+<div class="sb">
+  <div class="brand">
+    <h1>JARVIS</h1>
+    <p>Acoustic Topology · v4.4</p>
+  </div>
+
+  <!-- API KEY -->
+  <div class="apk">
+    <div class="apk-label">API Key Required</div>
+    <div class="apk-row">
+      <input class="apk-in" id="apiKey" type="password" placeholder="sk-ant-api03-…">
+      <button class="apk-save" onclick="saveKey()">Save</button>
+    </div>
+    <div class="apk-status" id="keyStatus">Enter your Anthropic API key above</div>
+  </div>
+
+  <!-- VOICE -->
+  <div class="sec">
+    <div class="st">Voice Interface</div>
+    <div class="op">
+      <div class="mo" id="mo"></div>
+      <div class="sl">State</div>
+      <div class="sv" id="sv">Dormant</div>
+    </div>
+    <div class="wh">
+      Say <span class="ww">"Hey JARVIS"</span> to wake<br>
+      Press <span class="ww">Space</span> · or type below
+    </div>
+    <div class="warn" id="warn">Microphone blocked.<br>Use the text input below.</div>
+  </div>
+
+  <!-- CONVERSATION -->
+  <div class="sec">
+    <div class="st">Conversation</div>
+    <div class="log" id="log"><span class="ls2">— Add your API key to begin —</span></div>
+    <div class="tr">
+      <input class="ti" id="tin" placeholder="Type to JARVIS…">
+      <button class="tsb" id="tsb">↑</button>
+    </div>
+  </div>
+
+  <!-- SEED -->
+  <div class="sec">
+    <div class="st">Seed</div>
+    <input class="sdin" id="sd" value="42731">
+    <div class="sg">
+      <button class="btn" onclick="seedOp(-1)">← Prev</button>
+      <button class="btn" onclick="seedOp(1)">Next →</button>
+      <button class="btn" onclick="seedOp(0)">Random</button>
+      <button class="btn" onclick="seedOp(2)">Jump</button>
+    </div>
+  </div>
+
+  <!-- PARAMS -->
+  <div class="sec">
+    <div class="st">Parameters</div>
+    <div class="cg"><label>Particle Count</label>
+      <div class="sr"><input type="range" id="pcp" min="200" max="2600" step="100" value="1400" oninput="sp('pc',+this.value,1)"><span class="vd" id="pcv">1400</span></div></div>
+    <div class="cg"><label>Orbital Drift</label>
+      <div class="sr"><input type="range" id="nsp" min="0.002" max="0.014" step="0.001" value="0.006" oninput="sp('ns',+this.value)"><span class="vd" id="nsv">0.006</span></div></div>
+    <div class="cg"><label>Ring Count</label>
+      <div class="sr"><input type="range" id="rcp" min="3" max="10" step="1" value="6" oninput="sp('rc',+this.value,1)"><span class="vd" id="rcv">6</span></div></div>
+    <div class="cg"><label>Burst Strength</label>
+      <div class="sr"><input type="range" id="bsp" min="0.4" max="2.8" step="0.1" value="1.4" oninput="sp('bs',+this.value)"><span class="vd" id="bsv">1.4</span></div></div>
+    <div class="cg"><label>Ghost Trail</label>
+      <div class="sr"><input type="range" id="tap" min="0.008" max="0.10" step="0.004" value="0.035" oninput="sp('ta',+this.value)"><span class="vd" id="tav">0.035</span></div></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="sec">
+    <div class="st">Actions</div>
+    <div class="brow">
+      <button class="btn hi" onclick="activate()">Activate</button>
+      <button class="btn"    onclick="sleep()">Sleep</button>
+    </div>
+    <div class="brow">
+      <button class="btn" onclick="resetAll()">Reset</button>
+      <button class="btn" onclick="savePNG()">Save PNG</button>
+    </div>
+    <button class="btn red" onclick="clearLog()">Clear Log</button>
+  </div>
+</div>
+
+<!-- ── CANVAS ── -->
+<div class="ca">
+  <canvas id="cv"></canvas>
+  <div class="hbot">
+    <div class="pill" id="hsd">SEED —</div>
+    <div class="pill" id="hst">DORMANT</div>
+    <div class="pill" id="hpt">— PARTICLES</div>
+  </div>
+  <div class="htop">
+    <div class="hl" id="htm">—</div>
+    <div class="hl" style="font-size:9px;letter-spacing:.14em;opacity:.4">ACOUSTIC TOPOLOGY</div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ═══════════ API KEY MANAGEMENT ══════════════════════ */
+let API_KEY = localStorage.getItem('jarvis_api_key') || '';
+
+function saveKey() {
+  const v = document.getElementById('apiKey').value.trim();
+  if (!v) { setKeyStatus('Enter a key first.', 'err'); return; }
+  if (!v.startsWith('sk-ant')) { setKeyStatus('Key should start with sk-ant…', 'err'); return; }
+  API_KEY = v;
+  localStorage.setItem('jarvis_api_key', v);
+  setKeyStatus('✓ Key saved — ready.', 'ok');
+  addLog('SYS', 'API key saved. JARVIS is ready.');
+}
+function setKeyStatus(msg, cls) {
+  const el = document.getElementById('keyStatus');
+  el.textContent = msg;
+  el.className = 'apk-status' + (cls ? ' ' + cls : '');
+}
+
+window.addEventListener('load', () => {
+  if (API_KEY) {
+    document.getElementById('apiKey').value = API_KEY;
+    setKeyStatus('✓ Key loaded from storage.', 'ok');
+  }
+});
+
+/* ═══════════ SEEDED PRNG ══════════════════════════════ */
+function mkRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return {
+    next()        { s^=s<<13; s^=s>>17; s^=s<<5; return (s>>>0)/0xFFFFFFFF; },
+    range(a,b)    { return a+(b-a)*this.next(); },
+    int(a,b)      { return Math.floor(this.range(a,b)); }
+  };
+}
+
+/* ═══════════ SEEDED NOISE ═════════════════════════════ */
+function mkNoise(seed) {
+  const rng=mkRng(seed*7919+1);
+  const T=new Float32Array(512);
+  for(let i=0;i<512;i++) T[i]=rng.next()*2-1;
+  const fade=t=>t*t*t*(t*(t*6-15)+10);
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  return {
+    get(x,y,z=0){
+      const xi=Math.floor(x)&255, yi=Math.floor(y)&255, zi=Math.floor(z)&255;
+      const xf=x-Math.floor(x), yf=y-Math.floor(y), zf=z-Math.floor(z);
+      const u=fade(xf), v=fade(yf), w=fade(zf);
+      const idx=(a,b,c)=>T[(a+T[(b+T[c&255])&255])&511];
+      return lerp(
+        lerp(lerp(idx(xi,yi,zi),idx(xi+1,yi,zi),u),lerp(idx(xi,yi+1,zi),idx(xi+1,yi+1,zi),u),v),
+        lerp(lerp(idx(xi,yi,zi+1),idx(xi+1,yi,zi+1),u),lerp(idx(xi,yi+1,zi+1),idx(xi+1,yi+1,zi+1),u),v),
+        w
+      );
+    }
+  };
+}
+
+/* ═══════════ PARAMS ═══════════════════════════════════ */
+const DEF={seed:42731,pc:1400,ns:0.006,rc:6,bs:1.4,ta:0.035};
+const P={...DEF};
+let rng, noise;
+
+/* ═══════════ CANVAS SETUP ═════════════════════════════ */
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W=0,H=0,CX=0,CY=0,bR=0,raf=null;
+
+function resize() {
+  const a = cv.parentElement;
+  W = cv.width  = a.clientWidth  || 800;
+  H = cv.height = a.clientHeight || 600;
+  CX=W/2; CY=H/2; bR=Math.min(W,H)*0.38;
+  ctx.fillStyle='#050507';
+  ctx.fillRect(0,0,W,H);
+  initParts();
+}
+window.addEventListener('resize', ()=>{ if(raf)cancelAnimationFrame(raf); resize(); loop(); });
+
+/* ═══════════ PARTICLES ════════════════════════════════ */
+let parts=[];
+
+function initParts() {
+  rng=mkRng(P.seed); noise=mkNoise(P.seed); parts=[];
+  const N=P.pc, nR=P.rc;
+  for(let i=0;i<N;i++) parts.push(mkP(Math.floor(i/N*nR),nR));
+  document.getElementById('hsd').textContent='SEED '+P.seed;
+  document.getElementById('hpt').textContent=N+' PARTICLES';
+}
+function mkP(ri,nR){
+  const br=bR*(0.18+(ri/Math.max(nR-1,1))*0.72);
+  return {ri,nR,baseR:br,r:br,angle:rng.range(0,Math.PI*2),
+    speed:(0.0007+rng.range(0,0.0006))*(1.5-ri/nR),
+    phase:rng.range(0,1000),alpha:0,tAlpha:40+rng.range(0,55),
+    sz:1.1+rng.range(0,1.5),bR:0,bV:0};
+}
+
+/* ═══════════ VOICE STATE ══════════════════════════════ */
+let vSt='dormant', vActive=false;
+let wakeR=null, mainR=null, rGuard=false;
+let convH=[], burstA=0;
+
+function setVSt(s){
+  vSt=s;
+  const m=document.getElementById('mo');
+  m.className='mo'+(s==='listening'?' ls':s==='thinking'?' tk':s==='speaking'?' sp':'');
+  document.getElementById('sv').textContent=s.charAt(0).toUpperCase()+s.slice(1);
+  const h=document.getElementById('hst');
+  h.textContent=s.toUpperCase();
+  h.className='pill'+(s!=='dormant'?' on':'');
+}
+
+function addLog(who,msg){
+  const b=document.getElementById('log');
+  const cls=who==='YOU'?'lu':who==='SYS'?'ls2':'la';
+  const pfx=who==='SYS'?'':
+    `<span style="opacity:.35;font-size:9px">${who}&nbsp;</span>`;
+  b.innerHTML+=`<div class="${cls}" style="margin-bottom:4px">${pfx}${msg}</div>`;
+  b.scrollTop=b.scrollHeight;
+}
+function clearLog(){document.getElementById('log').innerHTML='<span class="ls2">— Cleared —</span>';}
+
+const hasSR=()=>'webkitSpeechRecognition' in window||'SpeechRecognition' in window;
+function killR(r){try{r&&r.abort();}catch(_){}}
+function showWarn(v){document.getElementById('warn').style.display=v?'block':'none';}
+
+/* ── WAKE WORD ── */
+function startWake(){
+  if(!hasSR())return;
+  killR(wakeR); wakeR=null;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  wakeR=new SR(); wakeR.continuous=true; wakeR.interimResults=false; wakeR.lang='en-US';
+  wakeR.onresult=e=>{
+    const t=e.results[e.results.length-1][0].transcript.toLowerCase();
+    if(t.includes('jarvis')||t.includes('activate')){
+      killR(wakeR); wakeR=null;
+      addLog('SYS','Wake word detected.');
+      startConv();
+    }
+  };
+  wakeR.onerror=e=>{ if(e.error==='not-allowed') showWarn(true); };
+  wakeR.onend=()=>{ if(!vActive&&vSt==='dormant') setTimeout(()=>{try{wakeR&&wakeR.start();}catch(_){}},500); };
+  try{wakeR.start();}catch(_){}
+}
+
+/* ── CONVERSATION ── */
+function startConv(){
+  if(!API_KEY){ addLog('SYS','Please enter your API key first.'); return; }
+  vActive=true; showWarn(false);
+  setVSt('speaking');
+  speak('Online. How may I assist you?',()=>listenLoop());
+}
+
+function listenLoop(){
+  if(!vActive)return;
+  setVSt('listening');
+  killR(mainR); mainR=null; rGuard=false;
+  if(!hasSR())return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  mainR=new SR(); mainR.lang='en-US'; mainR.interimResults=false; mainR.maxAlternatives=1;
+  let got=false;
+  mainR.onresult=e=>{
+    got=true;
+    const txt=e.results[0][0].transcript.trim();
+    if(!txt){listenLoop();return;}
+    addLog('YOU',txt); setVSt('thinking'); callAI(txt);
+  };
+  mainR.onerror=e=>{
+    if(e.error==='not-allowed'){showWarn(true);sleep();return;}
+    if(e.error!=='aborted'&&vActive) setTimeout(()=>listenLoop(),400);
+  };
+  mainR.onend=()=>{
+    if(!got&&vActive&&vSt==='listening'&&!rGuard){
+      rGuard=true; setTimeout(()=>{rGuard=false;listenLoop();},300);
+    }
+  };
+  try{mainR.start();}catch(_){}
+}
+
+/* ── CALL CLAUDE API ── */
+async function callAI(text){
+  if(!API_KEY){
+    addLog('SYS','No API key. Please save your key above.');
+    setVSt('dormant'); vActive=false; return;
+  }
+  convH.push({role:'user',content:text});
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key': API_KEY,                          /* ← your key */
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true' /* ← fixes CORS */
+      },
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:260,
+        system:`You are JARVIS. Calm, precise, intelligent. Reply in 1–3 sentences only.
+No markdown, no emojis. Occasionally say sir or ma'am. Never open with filler phrases.`,
+        messages:convH.slice(-10)
+      })
+    });
+    if(!r.ok){
+      const err=await r.json().catch(()=>({}));
+      const msg=err?.error?.message||`HTTP ${r.status}`;
+      addLog('SYS','API error: '+msg);
+      if(r.status===401) setKeyStatus('Invalid key — check and re-save.','err');
+      setVSt('listening'); if(vActive) setTimeout(()=>listenLoop(),800); return;
+    }
+    const d=await r.json();
+    const reply=d.content?.[0]?.text||'Processing error. Please repeat.';
+    convH.push({role:'assistant',content:reply});
+    addLog('JARVIS',reply);
+    setVSt('speaking');
+    speak(reply,()=>{ if(vActive) setTimeout(()=>listenLoop(),500); });
+  }catch(e){
+    addLog('SYS','Network error: '+e.message);
+    setVSt('listening'); if(vActive) setTimeout(()=>listenLoop(),800);
+  }
+}
+
+/* ── TTS ── */
+function speak(text,cb){
+  if(!('speechSynthesis' in window)){if(cb)cb();return;}
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.rate=0.92; u.pitch=0.87; u.volume=1;
+  const vx=window.speechSynthesis.getVoices()
+    .find(v=>['Daniel','Alex','Google UK English Male','Arthur'].some(n=>v.name.includes(n)));
+  if(vx)u.voice=vx;
+  u.onstart=()=>{burstA=Math.min(1,text.length/90);};
+  u.onend=()=>{burstA=0;if(cb)cb();};
+  u.onerror=()=>{burstA=0;if(cb)cb();};
+  window.speechSynthesis.speak(u);
+}
+
+/* ── CONTROLS ── */
+function activate(){ killR(wakeR);wakeR=null; killR(mainR);mainR=null; startConv(); }
+function sleep(){
+  vActive=false; burstA=0;
+  window.speechSynthesis?.cancel();
+  killR(mainR);mainR=null; killR(wakeR);wakeR=null;
+  setVSt('dormant');
+  addLog('SYS','Dormant. Say "Hey JARVIS" or press Space.');
+  setTimeout(()=>startWake(),600);
+}
+
+/* ── TEXT FALLBACK ── */
+function sendText(){
+  const el=document.getElementById('tin');
+  const t=el.value.trim(); if(!t)return; el.value='';
+  addLog('YOU',t);
+  window.speechSynthesis?.cancel(); killR(mainR); mainR=null;
+  vActive=true; setVSt('thinking'); callAI(t);
+}
+document.getElementById('tsb').onclick=sendText;
+document.getElementById('tin').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();sendText();}
+});
+
+/* ── SPACE ── */
+document.addEventListener('keydown',e=>{
+  if(['tin','apiKey','sd'].includes(e.target.id))return;
+  if(e.code==='Space'){e.preventDefault(); vSt==='dormant'?activate():sleep();}
+});
+
+/* ═══════════ RENDER LOOP ══════════════════════════════ */
+let frame=0, lsn=0, thk=0, spk=0;
+
+function loop(){
+  frame++;
+  let st=0;
+  if(vSt==='speaking')st=3;
+  else if(vSt==='thinking')st=2;
+  else if(vSt==='listening')st=1;
+
+  lsn+=(st===1?0.045:-0.09); lsn=Math.max(0,Math.min(1,lsn));
+  thk=(st===2?(thk+1.4)%360:thk*0.97);
+  spk+=st===3?burstA*0.07:-0.05; spk=Math.max(0,Math.min(1,spk));
+  if(st!==3) burstA*=0.95;
+
+  /* ghost trail */
+  ctx.globalAlpha=Math.max(0.012,Math.min(0.11,P.ta));
+  ctx.fillStyle='#050507';
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=1;
+
+  const T=frame*0.00038;
+  for(const p of parts){ updP(p,T,st); drawP(p); }
+  drawCore(st);
+
+  document.getElementById('htm').textContent=
+    new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  raf=requestAnimationFrame(loop);
+}
+
+function updP(p,T,st){
+  p.alpha+=(p.tAlpha-p.alpha)*0.045;
+  const nv=noise.get(
+    Math.cos(p.angle)*p.baseR*P.ns+p.phase,
+    Math.sin(p.angle)*p.baseR*P.ns+p.phase, T);
+  const drift=nv*26;
+  let rm=0,spd=1;
+
+  if(st===1){
+    rm=-p.baseR*lsn*0.44; if(p.ri>p.nR*0.55)rm*=1.45;
+    p.tAlpha=30+68*lsn; spd=1+lsn*0.55;
+    p.bR*=0.90; p.bV*=0.85;
+  }else if(st===2){
+    rm=Math.sin(p.angle*3+(thk/360)*Math.PI*6)*16*Math.min(1,thk/60);
+    p.tAlpha=46+Math.sin(p.angle*2+(thk/360)*Math.PI*6)*28;
+    spd=0.68; p.bR*=0.92; p.bV*=0.88;
+  }else if(st===3){
+    p.bV+=spk*P.bs*0.85-p.bR*0.075; p.bV*=0.87; p.bR+=p.bV;
+    rm=p.bR+Math.sin(p.angle*4+frame*0.03+p.ri)*11*spk;
+    p.tAlpha=50+spk*135; spd=1+spk*0.75;
+  }else{
+    p.bR*=0.90; p.bV*=0.83;
+    p.tAlpha=26+(p.ri/p.nR)*34; spd=0.82;
+  }
+
+  const tR=p.baseR+drift*(st===0?1:0.28)+rm;
+  p.r+=(tR-p.r)*(st===3?0.14:0.055);
+  p.angle+=p.speed*spd;
+  if(p.angle>Math.PI*2)p.angle-=Math.PI*2;
+}
+
+function drawP(p){
+  ctx.globalAlpha=Math.max(0,Math.min(1,p.alpha/255));
+  ctx.fillStyle='#fff';
+  ctx.beginPath();
+  ctx.arc(CX+Math.cos(p.angle)*p.r, CY+Math.sin(p.angle)*p.r, p.sz/2,0,Math.PI*2);
+  ctx.fill();
+}
+
+function drawCore(st){
+  ctx.globalAlpha=1;
+  const cr=3.5+spk*9+lsn*4;
+  for(let r=cr*7;r>0.5;r-=Math.max(cr,1)){
+    ctx.globalAlpha=(r/(cr*7))*(0.18*(1+spk));
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(CX,CY,r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=0.76+spk*0.22;
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.arc(CX,CY,cr,0,Math.PI*2); ctx.fill();
+  if(st===2&&thk>10){
+    for(let i=0;i<3;i++){
+      const rr=18+i*22+Math.sin((thk/360)*Math.PI*4+i)*6;
+      const a=Math.max(0,(14+Math.sin((thk/360)*Math.PI*6+i*1.2)*12)/255);
+      ctx.globalAlpha=a; ctx.strokeStyle='#fff'; ctx.lineWidth=0.5;
+      ctx.beginPath(); ctx.arc(CX,CY,rr,0,Math.PI*2); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+/* ═══════════ PARAM/SEED CONTROLS ═════════════════════ */
+const PMAP={pc:'pcv',ns:'nsv',rc:'rcv',bs:'bsv',ta:'tav'};
+const KMAP={pc:'pc',ns:'ns',rc:'rc',bs:'bs',ta:'ta'};
+function sp(k,v,ri=0){
+  P[KMAP[k]]=v;
+  const el=document.getElementById(PMAP[k]);
+  if(el)el.textContent=Number.isInteger(v)?v:v.toFixed(3);
+  if(ri){if(raf)cancelAnimationFrame(raf); initParts(); loop();}
+}
+
+function seedOp(op){
+  if(op===-1)     P.seed=Math.max(1,P.seed-1);
+  else if(op===1) P.seed++;
+  else if(op===0) P.seed=Math.floor(Math.random()*999999)+1;
+  else{const v=parseInt(document.getElementById('sd').value);if(v>0)P.seed=v;}
+  document.getElementById('sd').value=P.seed;
+  if(raf)cancelAnimationFrame(raf); initParts(); loop();
+}
+
+function resetAll(){
+  Object.assign(P,DEF);
+  document.getElementById('pcp').value=P.pc; document.getElementById('pcv').textContent=P.pc;
+  document.getElementById('nsp').value=P.ns; document.getElementById('nsv').textContent=P.ns.toFixed(3);
+  document.getElementById('rcp').value=P.rc; document.getElementById('rcv').textContent=P.rc;
+  document.getElementById('bsp').value=P.bs; document.getElementById('bsv').textContent=P.bs;
+  document.getElementById('tap').value=P.ta; document.getElementById('tav').textContent=P.ta.toFixed(3);
+  document.getElementById('sd').value=P.seed;
+  if(raf)cancelAnimationFrame(raf); initParts(); loop();
+}
+
+function savePNG(){
+  const a=document.createElement('a');
+  a.download='jarvis-topology-'+P.seed+'.png';
+  a.href=cv.toDataURL('image/png'); a.click();
+}
+
+/* ═══════════ BOOT ═════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  resize(); loop();
+  if('speechSynthesis' in window){
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+  }
+  setTimeout(()=>{
+    if(hasSR()){
+      startWake();
+      addLog('SYS', API_KEY
+        ? 'Ready. Say "Hey JARVIS", press Space, or type below.'
+        : 'Add your API key above, then activate voice or type to chat.');
+    } else {
+      addLog('SYS','Voice unavailable. Use text input to chat.');
+    }
+  },600);
+});
+</script>
+</body>
+</html>

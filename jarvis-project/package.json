@@ -1,0 +1,11 @@
+{
+  "name": "jarvis-acoustic-topology",
+  "version": "1.0.0",
+  "description": "JARVIS Voice AI with Acoustic Topology generative art",
+  "scripts": {
+    "start": "npx serve . -p 3000",
+    "dev": "npx serve . -p 3000"
+  },
+  "keywords": ["jarvis", "ai", "voice", "generative-art", "claude"],
+  "license": "MIT"
+}
